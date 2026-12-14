@@ -1,11 +1,3 @@
-"""
-Самостійна робота з дисципліни «Методи та системи штучного інтелекту»
-Тема 8: Реалізація алгоритму K-найближчих сусідів (KNN)
-для класифікації пацієнтів за їх медичними показниками.
-
-Набір даних: Breast Cancer Wisconsin (Diagnostic), 569 пацієнтів, 30 ознак,
-2 класи: злоякісна (malignant) / доброякісна (benign) пухлина.
-"""
 import time
 import numpy as np
 import matplotlib
@@ -25,9 +17,7 @@ RANDOM_STATE = 42
 OUT = "figures/"
 
 
-# ---------------------------------------------------------------------------
-# 1. Власна реалізація KNN
-# ---------------------------------------------------------------------------
+
 class KNNClassifier:
     """Класифікатор K-найближчих сусідів (власна реалізація на NumPy)."""
 
@@ -41,7 +31,6 @@ class KNNClassifier:
         self.k, self.metric, self.weights = k, metric, weights
 
     def fit(self, X, y):
-        # KNN - "ліниве" навчання: просто запам'ятовуємо вибірку
         self.X_train = np.asarray(X, dtype=float)
         self.y_train = np.asarray(y)
         self.classes_ = np.unique(self.y_train)
@@ -50,7 +39,6 @@ class KNNClassifier:
     def _distances(self, X):
         X = np.asarray(X, dtype=float)
         if self.metric == "euclidean":
-            # ||a-b||^2 = ||a||^2 + ||b||^2 - 2ab  (векторизовано, без циклів)
             d2 = (np.sum(X ** 2, axis=1)[:, None]
                   + np.sum(self.X_train ** 2, axis=1)[None, :]
                   - 2 * X @ self.X_train.T)
@@ -59,11 +47,11 @@ class KNNClassifier:
 
     def predict_proba(self, X):
         d = self._distances(X)
-        idx = np.argpartition(d, self.k - 1, axis=1)[:, :self.k]   # k найближчих
+        idx = np.argpartition(d, self.k - 1, axis=1)[:, :self.k]   
         nd = np.take_along_axis(d, idx, axis=1)
         labels = self.y_train[idx]
         if self.weights == "distance":
-            w = 1.0 / (nd + 1e-12)                                  # ближчі важать більше
+            w = 1.0 / (nd + 1e-12)                                  
         else:
             w = np.ones_like(nd)
         proba = np.zeros((len(d), len(self.classes_)))
@@ -75,9 +63,8 @@ class KNNClassifier:
         return self.classes_[np.argmax(self.predict_proba(X), axis=1)]
 
 
-# ---------------------------------------------------------------------------
+
 # 2. Модульні тести власної реалізації
-# ---------------------------------------------------------------------------
 def run_tests():
     X = np.array([[0, 0], [0, 1], [1, 0], [5, 5], [5, 6], [6, 5]])
     y = np.array([0, 0, 0, 1, 1, 1])
@@ -94,9 +81,7 @@ def run_tests():
     print("Модульні тести: 4/4 пройдено")
 
 
-# ---------------------------------------------------------------------------
 # 3. Допоміжна функція крос-валідації
-# ---------------------------------------------------------------------------
 def cv_accuracy(X, y, k, metric="euclidean", weights="uniform", folds=10, scale=True):
     skf = StratifiedKFold(n_splits=folds, shuffle=True, random_state=RANDOM_STATE)
     acc = []
@@ -113,10 +98,9 @@ def cv_accuracy(X, y, k, metric="euclidean", weights="uniform", folds=10, scale=
 def main():
     run_tests()
 
-    # --- Дані --------------------------------------------------------------
     data = load_breast_cancer()
-    X, y = data.data, data.target            # 0 = malignant, 1 = benign
-    y = 1 - y                                # перекодуємо: 1 = злоякісна (позитивний клас)
+    X, y = data.data, data.target            
+    y = 1 - y                               
     names = data.feature_names
     print(f"\nПацієнтів: {X.shape[0]}, ознак: {X.shape[1]}")
     cnt = Counter(y)
@@ -131,7 +115,6 @@ def main():
         X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE)
     print(f"\nНавчальна вибірка: {len(y_tr)}, тестова: {len(y_te)}")
 
-    # --- Рис.1 розподіл класів і двох ознак --------------------------------
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
     ax[0].bar(["Доброякісна", "Злоякісна"], [cnt[0], cnt[1]], color=["#4c9a6a", "#c8553d"])
     for i, v in enumerate([cnt[0], cnt[1]]):
@@ -144,14 +127,12 @@ def main():
     ax[1].set_title("Пацієнти у просторі двох ознак"); ax[1].legend()
     plt.tight_layout(); plt.savefig(OUT + "fig1_data.png", dpi=150); plt.close()
 
-    # --- Вплив масштабування ----------------------------------------------
     raw = cv_accuracy(X_tr, y_tr, 5, scale=False)
     scl = cv_accuracy(X_tr, y_tr, 5, scale=True)
     print(f"\nВплив масштабування (k=5, 10-fold CV):")
     print(f"  без StandardScaler: {raw[0]*100:.2f}% ± {raw[1]*100:.2f}")
     print(f"  з StandardScaler:   {scl[0]*100:.2f}% ± {scl[1]*100:.2f}")
 
-    # --- Підбір k і метрики ------------------------------------------------
     ks = list(range(1, 32, 2))
     configs = [("euclidean", "uniform"), ("euclidean", "distance"),
                ("manhattan", "uniform"), ("manhattan", "distance")]
@@ -179,7 +160,6 @@ def main():
     ax.grid(alpha=.3); ax.legend()
     plt.tight_layout(); plt.savefig(OUT + "fig2_k_selection.png", dpi=150); plt.close()
 
-    # --- Фінальна модель на тесті -----------------------------------------
     sc = StandardScaler().fit(X_tr)
     Xtr_s, Xte_s = sc.transform(X_tr), sc.transform(X_te)
     model = KNNClassifier(b_k, b_met, b_w).fit(Xtr_s, y_tr)
@@ -197,7 +177,6 @@ def main():
     print(f"  ROC AUC   = {metrics['auc']:.4f}")
     print(f"  Матриця помилок [[TN FP],[FN TP]] = {cm.tolist()}")
 
-    # --- Поріг рішення: пропущений рак (FN) небезпечніший за хибну тривогу -
     print("\nВплив порогу ймовірності злоякісності на помилки:")
     print("  мін. частка злоякісних сусідів  TN  FP  FN  TP  Recall%  Precision%")
     for thr in [0.2, 0.4, 0.6, 0.8, 1.0]:
@@ -205,7 +184,6 @@ def main():
         tn, fp, fn, tp = confusion_matrix(y_te, p).ravel()
         print(f"  {thr:31.1f} {tn:4d}{fp:4d}{fn:4d}{tp:4d}  {tp/(tp+fn)*100:7.2f}  {tp/(tp+fp)*100:9.2f}")
 
-    # --- Порівняння з sklearn ---------------------------------------------
     sk = KNeighborsClassifier(n_neighbors=b_k, metric=b_met, weights=b_w).fit(Xtr_s, y_tr)
     sk_pred = sk.predict(Xte_s)
     agree = np.mean(sk_pred == pred)
@@ -220,7 +198,6 @@ def main():
     print(f"  Збіг прогнозів   = {agree*100:.2f}%")
     print(f"  Час прогнозу 114 пацієнтів: власний {t_own:.2f} мс, sklearn {t_sk:.2f} мс")
 
-    # --- Рис.3 матриця помилок + ROC --------------------------------------
     fig, ax = plt.subplots(1, 2, figsize=(11, 4.5))
     ax[0].imshow(cm, cmap="Blues")
     lab = ["Доброякісна", "Злоякісна"]
@@ -238,7 +215,6 @@ def main():
     ax[1].set_title("ROC-крива"); ax[1].legend(loc="lower right"); ax[1].grid(alpha=.3)
     plt.tight_layout(); plt.savefig(OUT + "fig3_confusion_roc.png", dpi=150); plt.close()
 
-    # --- Рис.4 межа рішень у просторі PCA ---------------------------------
     pca = PCA(n_components=2).fit(Xtr_s)
     P_tr, P_te = pca.transform(Xtr_s), pca.transform(Xte_s)
     m2 = KNNClassifier(b_k, b_met, b_w).fit(P_tr, y_tr)
